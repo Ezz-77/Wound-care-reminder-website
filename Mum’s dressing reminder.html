@@ -1,0 +1,75 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Mum’s dressing reminder</title>
+<meta name="claude:search" content="A wound dressing reminder. Press one button after changing the dressing and it shows the next change time, every 4 hours, with sound alerts, quiet sleep hours and a timer for time without the dressing.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eef6f5;--card:#fff;--ink:#12343b;--go:#0b6e69;--on:#fff;--due:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f2226;--card:#17333a;--ink:#e8f4f2;--go:#63c7bd;--on:#08211f;--due:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f2226;--card:#17333a;--ink:#e8f4f2;--go:#63c7bd;--on:#08211f;--due:#ff8a80;color-scheme:dark}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.45 system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:1.25rem;text-align:center}
+h1{font-size:1.4rem}
+#box{background:var(--card);border:4px solid var(--go);border-radius:1.5rem;padding:1.5rem 1rem}
+#box.due{border-color:var(--due);color:var(--due)}
+#big{font-size:3.4rem;font-weight:800;line-height:1.15;margin:.3rem 0}
+button{font:inherit;font-weight:700;width:100%;min-height:3.8rem;margin-top:.8rem;border-radius:1rem;border:2px solid var(--go);background:transparent;color:var(--ink);cursor:pointer}
+#done{background:var(--go);color:var(--on);font-size:1.5rem;min-height:5.5rem}
+input{font:inherit;padding:.3rem;background:var(--card);color:var(--ink);border:1px solid var(--go);border-radius:.5rem}
+p,details{margin:1rem 0}
+</style>
+<main>
+<h1>Wound dressing reminder</h1>
+<p><strong>I love you mum ❤️<br>by Zizo</strong></p>
+<div id="box" aria-live="polite"><div id="top"></div><div id="big"></div><div id="sub"></div></div>
+<button id="done">I changed the dressing</button>
+<p>Time without dressing: <input type="number" id="mins" min="1" max="240" inputmode="numeric" style="width:5rem"> minutes</p>
+<button id="free">Start time without dressing</button>
+<button id="sleep"></button>
+<button id="sound">Turn sound on and test it</button>
+<button id="undo">Undo last change</button>
+<p>Keep this page open, with the phone charging and the volume up.</p>
+<details><summary>Sleep hours</summary><p>From <input type="time" id="from" value="23:00"> to <input type="time" id="to" value="07:00"></p></details>
+<p id="log"></p>
+<p>Call the doctor if the wound bleeds, smells, has pus, gets red or hot, or you have a fever.</p>
+</main>
+<script>
+const $=i=>document.getElementById(i),H4=144e5,KEY='dressing';
+let s={log:[],asleep:false,from:'23:00',to:'07:00'},audio,lock,lastBeep=0;
+try{s=Object.assign(s,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
+const time=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const mins=v=>{const[h,m]=v.split(':');return h*60+ +m};
+function sleeping(t){const d=new Date(t),n=d.getHours()*60+d.getMinutes(),a=mins(s.from),b=mins(s.to);return a<b?n>=a&&n<b:a!==b&&(n>=a||n<b)}
+function beep(){if(!audio)return;audio.resume();[0,.4,.8].forEach(d=>{const o=audio.createOscillator();o.frequency.value=880;o.connect(audio.destination);o.start(audio.currentTime+d);o.stop(audio.currentTime+d+.25)});if(navigator.vibrate)navigator.vibrate([300,100,300])}
+async function awake(){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
+function show(){
+const now=Date.now(),last=s.log[s.log.length-1],next=last+H4,quiet=s.asleep||sleeping(now),due=!last||now>=next;
+let top,big,sub='';
+if(quiet){top='Sleep time';big='Rest well';sub=!last?'No alerts now':due?'A change is waiting for when you wake up':'No alerts while you sleep'}
+else if(!last){top='To start';big='Change now';sub='Then press the green button'}
+else if(due){top='It is time';big='Change now';sub='It was due at '+time(next)}
+else{const m=Math.ceil((next-now)/6e4);top='Next change at';big=sleeping(next)?'After sleep':time(next);sub=sleeping(next)?'Your next time falls in sleep hours':'In '+Math.floor(m/60)+' hours '+m%60+' minutes'}
+if(s.free){const left=Math.ceil((s.free-now)/1000);if(left>0){top='Without dressing';big=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');sub='An alarm will ring when it is time to cover'}else{top='Time is up';big='Cover it now';sub='Then press the green button';if(now-lastBeep>1e4){lastBeep=now;beep()}}}
+$('top').textContent=top;$('big').textContent=big;$('sub').textContent=sub;
+$('box').className=(s.free?now>=s.free:due&&!quiet)?'due':'';
+$('free').textContent=s.free?'Stop this timer':'Start time without dressing';
+$('sleep').textContent=s.asleep?'I am awake':'I am going to sleep';
+$('log').textContent=s.log.length?'Last changes: '+s.log.slice(-4).reverse().map(t=>new Date(t).toLocaleDateString([],{weekday:'short'})+' '+time(t)).join(', '):'';
+if(!s.free&&due&&!quiet&&now-lastBeep>3e4){lastBeep=now;beep()}
+}
+const update=()=>{save();show()};
+$('done').onclick=()=>{s.log=s.log.concat(Date.now()).slice(-20);s.asleep=false;s.free=0;awake();update()};
+$('free').onclick=()=>{const m=+$('mins').value;if(s.free){s.free=0}else if(m>0){s.mins=m;s.free=Date.now()+m*6e4;lastBeep=0;awake()}else{$('mins').focus();return}update()};
+$('mins').value=s.mins||'';
+const unlock=()=>{audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume()};
+document.addEventListener('click',unlock,true);
+$('undo').onclick=()=>{s.log.pop();update()};
+$('sleep').onclick=()=>{s.asleep=!s.asleep;lastBeep=0;update()};
+$('sound').onclick=()=>{audio=audio||new(window.AudioContext||window.webkitAudioContext)();beep();awake();$('sound').textContent='Sound is on (tap to test)'};
+['from','to'].forEach(k=>{$(k).value=s[k];$(k).onchange=e=>{if(e.target.value){s[k]=e.target.value;update()}}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(lock)awake();show()}});
+setInterval(show,1000);show();
+</script>
+
+</body></html>
